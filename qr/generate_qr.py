@@ -20,9 +20,14 @@ URL = "https://www.bayut.com/l/wwzAcdZE"
 COMPANY = "الشهباء"
 OUT_DIR = Path(__file__).resolve().parent
 
+BLACK = "#000000"
 BRAND = "#0f3d2e"
 GOLD = "#c9a227"
 WHITE = "#ffffff"
+
+# (module colour, logo tile, ink on the tile, accent rule)
+MONO = (BLACK, BLACK, WHITE, WHITE)
+COLOUR = (BRAND, BRAND, WHITE, GOLD)
 
 ARABIC_BOLD = "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Bold.ttf"
 
@@ -33,8 +38,8 @@ LOGO_RATIO = 0.22
 SS = 4  # supersampling factor, for smooth edges on the drawn mark
 
 
-def build_wordmark(size: int) -> Image.Image:
-    """Draw the fallback company mark: brand tile, gold rule, company name.
+def build_wordmark(size: int, tile: str, ink: str, accent: str) -> Image.Image:
+    """Draw the fallback company mark: tile, inner rule, company name.
 
     Arabic is passed to Pillow unshaped and laid out by Raqm/HarfBuzz. Do not
     pre-convert it to presentation forms (U+FE70..) — the Noto Arabic faces
@@ -45,11 +50,11 @@ def build_wordmark(size: int) -> Image.Image:
     d = ImageDraw.Draw(img)
 
     radius = int(big * 0.22)
-    d.rounded_rectangle([0, 0, big - 1, big - 1], radius=radius, fill=BRAND)
+    d.rounded_rectangle([0, 0, big - 1, big - 1], radius=radius, fill=tile)
     inset = int(big * 0.055)
     d.rounded_rectangle(
         [inset, inset, big - inset - 1, big - inset - 1],
-        radius=radius - inset // 2, outline=GOLD, width=max(2, int(big * 0.018)),
+        radius=radius - inset // 2, outline=accent, width=max(2, int(big * 0.018)),
     )
 
     target_w = big * 0.66
@@ -61,13 +66,13 @@ def build_wordmark(size: int) -> Image.Image:
             break
         font_size -= max(1, font_size // 20)
 
-    d.text((big / 2, big * 0.44), COMPANY, font=font, fill=WHITE,
+    d.text((big / 2, big * 0.44), COMPANY, font=font, fill=ink,
            anchor="mm", direction="rtl")
 
     rule_w, rule_y = big * 0.32, big * 0.72
     d.rounded_rectangle(
         [(big - rule_w) / 2, rule_y, (big + rule_w) / 2, rule_y + big * 0.030],
-        radius=big * 0.015, fill=GOLD,
+        radius=big * 0.015, fill=accent,
     )
     return img.resize((size, size), Image.LANCZOS)
 
@@ -107,7 +112,8 @@ def place_logo(qr_img: Image.Image, logo: Image.Image) -> Image.Image:
     return out.convert("RGB")
 
 
-def render(url: str, dark: str, logo_path: Path | None, scale: int = 20):
+def render(url: str, palette, logo_path: Path | None, scale: int = 20):
+    dark, tile, ink, accent = palette
     qr = segno.make(url, error="h")
     buf = io.BytesIO()
     qr.save(buf, kind="png", scale=scale, border=4, dark=dark, light=WHITE)
@@ -115,7 +121,8 @@ def render(url: str, dark: str, logo_path: Path | None, scale: int = 20):
     base = Image.open(buf)
 
     size = int(base.width * LOGO_RATIO)
-    logo = load_logo(logo_path, size) if logo_path else build_wordmark(size)
+    logo = (load_logo(logo_path, size) if logo_path
+            else build_wordmark(size, tile, ink, accent))
     return qr, place_logo(base, logo)
 
 
@@ -143,20 +150,20 @@ def main() -> None:
         print("WARNING: Pillow has no Raqm support, so the Arabic name will not\n"
               "         join correctly. Install libraqm, or pass --logo <file>.")
 
-    qr, colour = render(args.url, BRAND, args.logo)
-    colour.save(OUT_DIR / "bayut-listing-qr.png")
+    qr, mono = render(args.url, MONO, args.logo)
+    mono.save(OUT_DIR / "bayut-listing-qr.png")
 
-    _, bw = render(args.url, "#000000", args.logo)
-    bw.save(OUT_DIR / "bayut-listing-qr-bw.png")
+    _, colour = render(args.url, COLOUR, args.logo)
+    colour.save(OUT_DIR / "bayut-listing-qr-green.png")
 
     qr.save(OUT_DIR / "bayut-listing-qr-plain.svg", scale=20, border=4,
-            dark=BRAND, light=WHITE)
+            dark=BLACK, light=WHITE)
 
     print(f"URL     : {args.url}")
     print(f"Version : {qr.version}, error correction H")
     print(f"Logo    : {args.logo or 'generated wordmark'}")
     verify(OUT_DIR / "bayut-listing-qr.png", args.url)
-    verify(OUT_DIR / "bayut-listing-qr-bw.png", args.url)
+    verify(OUT_DIR / "bayut-listing-qr-green.png", args.url)
 
 
 if __name__ == "__main__":
