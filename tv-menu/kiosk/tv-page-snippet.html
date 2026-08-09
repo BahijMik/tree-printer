@@ -1,0 +1,90 @@
+<!--
+=============================================================================
+  انسخ هذا الكود والصقه داخل صفحة  alshelhgroup.com/tv  قبل </body>
+  Paste this into your /tv page, right before the closing </body> tag.
+-----------------------------------------------------------------------------
+  شو بيعمل:
+   • بشيل أي هوامش أو شريط تمرير حتى تملأ الصورة الشاشة كاملة بدون أطراف
+   • بيدخل ملء الشاشة أول ما تدوس على الشاشة (للتلفزيونات اللي ما بتدعم kiosk)
+   • بيمنع الشاشة من النوم
+   • بيخفّي مؤشر الفأرة بعد 3 ثواني
+   • بيعمل reload كل ساعة حتى يلتقط أي تعديل على المنيو
+
+  ملاحظة: هذا لا يخفي شريط عنوان المتصفح — لإخفائه نهائياً استعمل
+  windows-tv-menu.bat أو Fully Kiosk Browser (شوف README).
+=============================================================================
+-->
+
+<style>
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100%;
+    height: 100%;
+    background: #000;
+    overflow: hidden;              /* لا شريط تمرير */
+  }
+
+  /* إخفاء المؤشر بعد سكون */
+  body.tv-idle, body.tv-idle * { cursor: none !important; }
+
+  /* صورة المنيو تملأ الشاشة كاملة.
+     غيّر  .menu-image  لاسم أو كلاس الصورة عندك.
+     contain = الصورة كاملة بدون قص  |  cover = تملأ الشاشة مع قص خفيف */
+  .menu-image, .tv-full img {
+    width: 100vw;
+    height: 100vh;
+    object-fit: contain;
+    display: block;
+  }
+</style>
+
+<script>
+(function () {
+  // شغّل بعد جهوز الصفحة — حتى لو انلصق الكود بمكان تاني غير آخر الصفحة
+  if (!document.body) {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+
+  function init() {
+  // ---- ملء الشاشة عند أول ضغطة (المتصفحات تشترط تفاعل المستخدم) ----
+  function goFullscreen() {
+    var el = document.documentElement;
+    var req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+    if (req && !document.fullscreenElement) {
+      try { req.call(el, { navigationUI: "hide" }); } catch (e) { try { req.call(el); } catch (e2) {} }
+    }
+    keepAwake();
+  }
+  document.addEventListener("click", goFullscreen, { once: true });
+  document.addEventListener("touchend", goFullscreen, { once: true });
+
+  // ---- منع الشاشة من النوم ----
+  function keepAwake() {
+    if (!navigator.wakeLock) return;
+    navigator.wakeLock.request("screen").catch(function () {});
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") keepAwake();
+  });
+  keepAwake();
+
+  // ---- إخفاء المؤشر عند السكون ----
+  var idle;
+  function poke() {
+    document.body.classList.remove("tv-idle");
+    clearTimeout(idle);
+    idle = setTimeout(function () { document.body.classList.add("tv-idle"); }, 3000);
+  }
+  ["mousemove", "mousedown", "touchstart"].forEach(function (ev) {
+    document.addEventListener(ev, poke, { passive: true });
+  });
+  poke();
+
+  // ---- إعادة تحميل كل ساعة لالتقاط تحديثات المنيو ----
+  setTimeout(function () { location.reload(); }, 60 * 60 * 1000);
+  }
+})();
+</script>
