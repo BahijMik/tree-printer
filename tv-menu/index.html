@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Menu</title>
+<style>
+  :root { --fade: 900ms; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #000;
+    overflow: hidden;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* الشاشة كاملة بدون أي هوامش */
+  #stage {
+    position: fixed;
+    inset: 0;
+    background: #000;
+    overflow: hidden;
+  }
+
+  /* طبقة الخلفية الضبابية: بتملّي الأطراف بدل الشريط الأسود */
+  .slide {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity var(--fade) ease-in-out;
+    will-change: opacity;
+  }
+  .slide.on { opacity: 1; }
+
+  .slide .bg {
+    position: absolute;
+    inset: -6vmax;              /* توسيع بسيط لإخفاء حواف الـ blur */
+    background-size: cover;
+    background-position: center;
+    filter: blur(48px) saturate(1.25) brightness(0.7);
+    transform: scale(1.15);
+  }
+
+  .slide img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;        /* الصورة كاملة بدون قص */
+    display: block;
+  }
+
+  /* ?fit=cover  ->  الصورة تملأ الشاشة كاملة (ممكن يصير قص بسيط من الأطراف) */
+  body.fit-cover .slide img { object-fit: cover; }
+  body.fit-cover .slide .bg { display: none; }
+
+  /* إخفاء المؤشر بعد سكون */
+  body.idle { cursor: none; }
+
+  /* زر الدخول لوضع ملء الشاشة (بيختفي بعد الضغط) */
+  #enter {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 18px;
+    background: rgba(0, 0, 0, 0.82);
+    color: #fff;
+    font: 600 clamp(18px, 3.2vmin, 34px)/1.5 system-ui, "Segoe UI", Tahoma, sans-serif;
+    text-align: center;
+    z-index: 50;
+    cursor: pointer;
+  }
+  #enter small {
+    font-weight: 400;
+    opacity: 0.7;
+    font-size: 0.62em;
+  }
+  #enter.hide { display: none; }
+
+  /* رسالة خطأ لو الصور ما زبطت */
+  #err {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 6vmin;
+    background: #101418;
+    color: #ff8f8f;
+    font: 500 clamp(14px, 2.4vmin, 24px)/1.7 ui-monospace, Menlo, Consolas, monospace;
+    direction: ltr;
+    text-align: center;
+    white-space: pre-wrap;
+    z-index: 60;
+  }
+  #err.show { display: flex; }
+</style>
+</head>
+<body>
+
+<div id="stage"></div>
+
+<div id="enter">
+  اضغط في أي مكان لبدء العرض
+  <small>Tap anywhere to start full screen</small>
+</div>
+
+<div id="err"></div>
+
+<script>
+/* ==========================================================================
+   1) حطّ روابط صور المنيو هون  —  Put your menu images here
+   --------------------------------------------------------------------------
+   • ممكن تكون روابط كاملة:      "https://alshelhgroup.com/menu/slushy.jpg"
+   • أو ملفات جنب الصفحة:        "images/slushy.jpg"
+   • الترتيب هون = ترتيب العرض على الشاشة.
+   ========================================================================== */
+const IMAGES = [
+  "images/01.jpg",
+  "images/02.jpg",
+  "images/03.jpg"
+];
+
+/* 2) إعدادات العرض  —  Display settings */
+const SETTINGS = {
+  seconds:       12,    // مدة عرض كل صورة بالثواني
+  fit:           "contain", // "contain" = الصورة كاملة | "cover" = تملأ الشاشة مع قص بسيط
+  shuffle:       false, // ترتيب عشوائي
+  reloadMinutes: 60     // إعادة تحميل الصفحة كل كم دقيقة (0 = بدون)
+};
+
+/* --------------------------------------------------------------------------
+   من هون وتحت ما في داعي تعدّل شي
+   -------------------------------------------------------------------------- */
+
+const qs = new URLSearchParams(location.search);
+const num = (k, d) => { const v = parseFloat(qs.get(k)); return Number.isFinite(v) ? v : d; };
+
+const seconds = Math.max(1, num("seconds", SETTINGS.seconds));
+const fit     = (qs.get("fit") || SETTINGS.fit) === "cover" ? "cover" : "contain";
+const shuffle = qs.has("shuffle") ? qs.get("shuffle") !== "0" : SETTINGS.shuffle;
+const reload  = Math.max(0, num("reload", SETTINGS.reloadMinutes));
+const rotate  = num("rotate", 0); // 90 / 180 / 270 للتلفزيونات المركّبة عمودي
+
+// روابط من الـ URL: ?images=a.jpg,b.jpg
+const fromUrl = (qs.get("images") || "").split(",").map(s => s.trim()).filter(Boolean);
+
+let list = (fromUrl.length ? fromUrl : IMAGES).slice();
+if (shuffle) for (let i = list.length - 1; i > 0; i--) {
+  const j = Math.floor(Math.random() * (i + 1));
+  [list[i], list[j]] = [list[j], list[i]];
+}
+
+const stage = document.getElementById("stage");
+const enter = document.getElementById("enter");
+const errEl = document.getElementById("err");
+
+document.body.classList.toggle("fit-cover", fit === "cover");
+
+if (rotate % 360 !== 0) {
+  const r = ((rotate % 360) + 360) % 360;
+  const swap = r === 90 || r === 270;
+  stage.style.width  = swap ? "100vh" : "100vw";
+  stage.style.height = swap ? "100vw" : "100vh";
+  stage.style.top = "50%";
+  stage.style.left = "50%";
+  stage.style.inset = "auto";
+  stage.style.transformOrigin = "center center";
+  stage.style.transform = `translate(-50%, -50%) rotate(${r}deg)`;
+}
+
+function fail(msg) {
+  errEl.textContent = msg;
+  errEl.classList.add("show");
+}
+
+if (!list.length) {
+  fail("No images configured.\n\nافتح ملف index.html وحطّ روابط الصور داخل IMAGES في أول السكربت.");
+}
+
+/* بناء الشرائح */
+let failed = 0;
+const slides = list.map(src => {
+  const el = document.createElement("div");
+  el.className = "slide";
+
+  const bg = document.createElement("div");
+  bg.className = "bg";
+  bg.style.backgroundImage = `url("${src.replace(/"/g, '%22')}")`;
+
+  const img = document.createElement("img");
+  img.src = src;
+  img.alt = "";
+  img.decoding = "async";
+  img.addEventListener("error", () => {
+    failed++;
+    if (failed === list.length) {
+      fail("Could not load any image.\n\nما قدرت أحمّل ولا صورة — تأكد من الروابط أو من وجود مجلد images/.\n\n" + list.join("\n"));
+    }
+  });
+
+  el.append(bg, img);
+  stage.appendChild(el);
+  return el;
+});
+
+let index = 0;
+let timer = null;
+let paused = false;
+
+function show(i) {
+  index = (i + slides.length) % slides.length;
+  slides.forEach((s, n) => s.classList.toggle("on", n === index));
+}
+
+function schedule() {
+  clearTimeout(timer);
+  if (paused || slides.length < 2) return;
+  timer = setTimeout(() => { show(index + 1); schedule(); }, seconds * 1000);
+}
+
+function next(step) {
+  show(index + step);
+  schedule();
+}
+
+if (slides.length) { show(0); schedule(); }
+
+/* ملء الشاشة — المتصفحات بتطلب ضغطة من المستخدم أول مرة */
+async function goFullscreen() {
+  const el = document.documentElement;
+  try {
+    if (!document.fullscreenElement) {
+      await (el.requestFullscreen?.({ navigationUI: "hide" }) ?? el.webkitRequestFullscreen?.());
+    }
+  } catch (_) { /* بعض أجهزة التلفزيون ما بتسمح — استعمل وضع kiosk */ }
+  keepAwake();
+}
+
+enter.addEventListener("click", () => {
+  enter.classList.add("hide");
+  goFullscreen();
+});
+
+// لو الصفحة أصلاً بوضع ملء الشاشة (kiosk) لا تظهر شاشة البداية
+if (window.matchMedia("(display-mode: fullscreen)").matches ||
+    qs.get("auto") === "1" ||
+    window.innerHeight === screen.height) {
+  enter.classList.add("hide");
+  keepAwake();
+}
+
+/* منع الشاشة من النوم */
+let wakeLock = null;
+async function keepAwake() {
+  try {
+    wakeLock = await navigator.wakeLock?.request("screen");
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") keepAwake();
+    });
+  } catch (_) {}
+}
+
+/* تحكم بالكيبورد / الريموت */
+document.addEventListener("keydown", e => {
+  switch (e.key) {
+    case "ArrowRight": case "ArrowDown": case "PageDown": next(1); break;
+    case "ArrowLeft":  case "ArrowUp":   case "PageUp":   next(-1); break;
+    case " ": case "Enter":
+      e.preventDefault();
+      paused = !paused;
+      schedule();
+      break;
+    case "f": case "F": goFullscreen(); break;
+    case "r": case "R": location.reload(); break;
+  }
+});
+
+/* إخفاء المؤشر عند السكون */
+let idleTimer = null;
+function poke() {
+  document.body.classList.remove("idle");
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => document.body.classList.add("idle"), 3000);
+}
+["mousemove", "mousedown", "touchstart"].forEach(ev =>
+  document.addEventListener(ev, poke, { passive: true })
+);
+poke();
+
+/* إعادة تحميل دورية لالتقاط أي تحديث على الصور */
+if (reload > 0) setTimeout(() => location.reload(), reload * 60 * 1000);
+</script>
+</body>
+</html>
