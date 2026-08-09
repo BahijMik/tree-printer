@@ -144,6 +144,8 @@ def main() -> None:
     p.add_argument("--url", default=URL)
     p.add_argument("--logo", type=Path, default=None,
                    help="logo image to centre in the code (PNG with alpha is best)")
+    p.add_argument("--name", default="bayut-listing",
+                   help="output filename prefix")
     args = p.parse_args()
 
     if args.logo is None and not features.check("raqm"):
@@ -151,19 +153,19 @@ def main() -> None:
               "         join correctly. Install libraqm, or pass --logo <file>.")
 
     qr, mono = render(args.url, MONO, args.logo)
-    mono.save(OUT_DIR / "bayut-listing-qr.png")
+    mono.save(OUT_DIR / f"{args.name}-qr.png")
 
     _, colour = render(args.url, COLOUR, args.logo)
-    colour.save(OUT_DIR / "bayut-listing-qr-green.png")
+    colour.save(OUT_DIR / f"{args.name}-qr-green.png")
 
-    qr.save(OUT_DIR / "bayut-listing-qr-plain.svg", scale=20, border=4,
+    qr.save(OUT_DIR / f"{args.name}-qr-plain.svg", scale=20, border=4,
             dark=BLACK, light=WHITE)
 
     print(f"URL     : {args.url}")
     print(f"Version : {qr.version}, error correction H")
     print(f"Logo    : {args.logo or 'generated wordmark'}")
-    verify(OUT_DIR / "bayut-listing-qr.png", args.url)
-    verify(OUT_DIR / "bayut-listing-qr-green.png", args.url)
+    verify(OUT_DIR / f"{args.name}-qr.png", args.url)
+    verify(OUT_DIR / f"{args.name}-qr-green.png", args.url)
 
 
 if __name__ == "__main__":

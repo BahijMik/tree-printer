@@ -7,13 +7,20 @@
 
 كل المخرجات أبيض وأسود.
 
+### مجموعة رابط بيوت المباشر
+
 | الملف | الاستخدام |
 |---|---|
-| `bayut-listing-qr.png` | الباركود مع الشعار، أسود على أبيض، 980×980 بكسل — الملف الأساسي |
-| `alshahbaa-qr-card.png` | البطاقة كاملة كصورة جاهزة — للواتساب والفيسبوك والإرسال المباشر |
+| `bayut-listing-qr.png` | الباركود مع الشعار، أسود على أبيض، 980×980 بكسل |
+| `alshahbaa-qr-card.png` | البطاقة كاملة كصورة جاهزة — للواتساب والفيسبوك |
 | `alshahbaa-qr-card.html` | نفس البطاقة للطباعة — افتحها في المتصفح ثم اطبعها (Ctrl+P) |
 | `bayut-listing-qr-plain.svg` | باركود متجه بدون شعار — للتكبير بأي حجم (لافتات، لوحات) |
 | `bayut-listing-qr-green.png` | نسخة بلون الشركة الأخضر — إن احتجتها لاحقاً |
+
+### مجموعة الرابط القصير `qrco.de/bcjm5f`
+
+نفس الملفات باسم `qrco-short-*` و `alshahbaa-card-short.*`. الرابط الأقصر
+يعني باركوداً أبسط — 29 مربعاً بدل 41، أي مربعات أكبر تُمسح أسرع ومن مسافة أبعد.
 
 ## إعادة التوليد / Regenerating
 
@@ -22,8 +29,15 @@ pip install segno pillow
 
 python3 qr/generate_qr.py                        # الشعار المرسوم افتراضياً
 python3 qr/generate_qr.py --logo logo.png        # شعار الشركة الحقيقي (PNG بخلفية شفافة)
-python3 qr/generate_qr.py --url "https://..."    # إعلان عقار آخر
+python3 qr/generate_qr.py --url "https://..." --name my-listing
+
+# ثم البطاقة حول الباركود الناتج
+python3 qr/make_card.py --qr qr/my-listing-qr.png \
+                        --url "https://..." --name my-listing-card
 ```
+
+`make_card.py` يكتب ملف HTML مستقلاً دائماً، ويضيف صورة PNG إن توفّر
+Playwright ومتصفح Chromium؛ وإلا فافتح ملف HTML واطبعه.
 
 السكربت يفكّ ترميز الباركود بعد إضافة الشعار ويطبع `decode check PASS`،
 فلا تُسلَّم صورة لا تُقرأ.
