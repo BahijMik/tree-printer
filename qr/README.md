@@ -15,7 +15,9 @@
 | `alshahbaa-qr-card.png` | البطاقة كاملة كصورة جاهزة — للواتساب والفيسبوك |
 | `alshahbaa-qr-card.html` | نفس البطاقة للطباعة — افتحها في المتصفح ثم اطبعها (Ctrl+P) |
 | `bayut-listing-qr-plain.svg` | باركود متجه بدون شعار — للتكبير بأي حجم (لافتات، لوحات) |
-| `bayut-listing-qr-green.png` | نسخة بلون الشركة الأخضر — إن احتجتها لاحقاً |
+| `bayut-listing-qr-logo-colour.png` | باركود أسود مع الشعار بألوانه الأصلية |
+| `logo-alshahba.png` | شعار المكتب، دائرة 512×512 بخلفية شفافة |
+| `alshahba-card-page.html` | صفحة بطاقة العمل الرقمية — بديل صفحة qrco.de، ملف واحد بلا اعتماد خارجي |
 
 ### مجموعة الرابط القصير `qrco.de/bcjm5f`
 
@@ -27,9 +29,8 @@
 ```bash
 pip install segno pillow
 
-python3 qr/generate_qr.py                        # الشعار المرسوم افتراضياً
-python3 qr/generate_qr.py --logo logo.png        # شعار الشركة الحقيقي (PNG بخلفية شفافة)
-python3 qr/generate_qr.py --url "https://..." --name my-listing
+python3 qr/generate_qr.py --logo qr/logo-alshahba.png
+python3 qr/generate_qr.py --url "https://..." --name my-listing --logo qr/logo-alshahba.png
 
 # ثم البطاقة حول الباركود الناتج
 python3 qr/make_card.py --qr qr/my-listing-qr.png \

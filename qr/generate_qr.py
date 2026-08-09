@@ -14,7 +14,7 @@ import io
 from pathlib import Path
 
 import segno
-from PIL import Image, ImageDraw, ImageFont, features
+from PIL import Image, ImageDraw, ImageFont, ImageOps, features
 
 URL = "https://www.bayut.com/l/wwzAcdZE"
 COMPANY = "الشهباء"
@@ -77,10 +77,19 @@ def build_wordmark(size: int, tile: str, ink: str, accent: str) -> Image.Image:
     return img.resize((size, size), Image.LANCZOS)
 
 
-def load_logo(path: Path, size: int) -> Image.Image:
+def load_logo(path: Path, size: int, gray: bool = False) -> Image.Image:
     """Fit a supplied logo into a rounded white tile so it reads on the code."""
     logo = Image.open(path).convert("RGBA")
-    pad = int(size * 0.12)
+    if gray:  # keep a mono sheet mono, without flattening the logo's alpha
+        alpha = logo.getchannel("A")
+        # Desaturating a mid-blue mark leaves it washed out at this size;
+        # stretch the range back so it still reads once printed.
+        flat = ImageOps.autocontrast(logo.convert("L"), cutoff=1)
+        logo = flat.convert("RGBA")
+        logo.putalpha(alpha)
+    # A supplied logo usually carries its own margin, so only a hair is added
+    # here — more and the mark shrinks to nothing inside the plate.
+    pad = int(size * 0.04)
     inner = size - 2 * pad
     logo.thumbnail((inner, inner), Image.LANCZOS)
 
@@ -112,7 +121,8 @@ def place_logo(qr_img: Image.Image, logo: Image.Image) -> Image.Image:
     return out.convert("RGB")
 
 
-def render(url: str, palette, logo_path: Path | None, scale: int = 20):
+def render(url: str, palette, logo_path: Path | None, gray_logo: bool = False,
+           scale: int = 20):
     dark, tile, ink, accent = palette
     qr = segno.make(url, error="h")
     buf = io.BytesIO()
@@ -121,7 +131,7 @@ def render(url: str, palette, logo_path: Path | None, scale: int = 20):
     base = Image.open(buf)
 
     size = int(base.width * LOGO_RATIO)
-    logo = (load_logo(logo_path, size) if logo_path
+    logo = (load_logo(logo_path, size, gray_logo) if logo_path
             else build_wordmark(size, tile, ink, accent))
     return qr, place_logo(base, logo)
 
@@ -152,11 +162,13 @@ def main() -> None:
         print("WARNING: Pillow has no Raqm support, so the Arabic name will not\n"
               "         join correctly. Install libraqm, or pass --logo <file>.")
 
-    qr, mono = render(args.url, MONO, args.logo)
+    # Mono sheet: the logo is desaturated too, so the whole file stays black
+    # and white as asked. The colour-logo cut is kept alongside it.
+    qr, mono = render(args.url, MONO, args.logo, gray_logo=True)
     mono.save(OUT_DIR / f"{args.name}-qr.png")
 
-    _, colour = render(args.url, COLOUR, args.logo)
-    colour.save(OUT_DIR / f"{args.name}-qr-green.png")
+    _, mono_colour_logo = render(args.url, MONO, args.logo)
+    mono_colour_logo.save(OUT_DIR / f"{args.name}-qr-logo-colour.png")
 
     qr.save(OUT_DIR / f"{args.name}-qr-plain.svg", scale=20, border=4,
             dark=BLACK, light=WHITE)
@@ -165,7 +177,7 @@ def main() -> None:
     print(f"Version : {qr.version}, error correction H")
     print(f"Logo    : {args.logo or 'generated wordmark'}")
     verify(OUT_DIR / f"{args.name}-qr.png", args.url)
-    verify(OUT_DIR / f"{args.name}-qr-green.png", args.url)
+    verify(OUT_DIR / f"{args.name}-qr-logo-colour.png", args.url)
 
 
 if __name__ == "__main__":
