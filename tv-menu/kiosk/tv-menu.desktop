@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=TV Menu
+Comment=Alshelh Group menu on the in-store TV (kiosk mode)
+Exec=/home/pi/tv-menu/kiosk/linux-tv-menu.sh
+X-GNOME-Autostart-enabled=true
+Terminal=false
