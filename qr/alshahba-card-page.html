@@ -12,9 +12,10 @@
     --card: #ffffff;
     --wa: #25d366;
   }
-  :root:not([data-theme="light"]) {
-    color-scheme: light;
-  }
+  /* Committed to one look: this is the company's printed identity, so it must
+     read the same on any host ground rather than restyling per viewer theme.
+     Every colour below is therefore painted explicitly, never inherited. */
+  :root { color-scheme: light; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
     margin: 0;
